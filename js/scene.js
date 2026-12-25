@@ -25,6 +25,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { rafThrottle } from "./perf.js";
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -64,7 +65,6 @@ function buildModel(P) {
     const dark = new THREE.MeshStandardMaterial({ color: P.dark, roughness: 0.52, metalness: 0.45 });
     const accent = new THREE.MeshStandardMaterial({ color: P.accent, roughness: 0.35, metalness: 0.2, emissive: P.accentGlow, emissiveIntensity: 0.55 });
     const glass = new THREE.MeshStandardMaterial({ color: P.glass, roughness: 0.08, metalness: 0.9 });
-    const glow = new THREE.MeshBasicMaterial({ color: P.glow });
 
     const add = (mesh, shade = true) => {
         mesh.castShadow = shade;
@@ -193,7 +193,7 @@ function buildModel(P) {
     group.position.y = 2.35;
     group.name = "skylark";
 
-    return { group, glow, prop, materials: { skin, dark, accent, glass } };
+    return { group, prop, materials: { skin, dark, accent, glass } };
 }
 
 /* ------------------------------------------------------------
@@ -329,7 +329,7 @@ const PALETTES = {
         fog: 0x1a1814, fogDensity: 0.028,
         floorBase: 0x12110e, floorLine: 0x5a6a58, floorPool: 0x5d4a2d,
         skin: 0xd8d0c0, dark: 0x38342e, accent: 0xc9a25c, accentGlow: 0xe0c99e,
-        glass: 0x181612, glow: 0xe0c99e, dust: 0xe8e4d9,
+        glass: 0x181612, dust: 0xe8e4d9,
         key: 0xe0c99e, keyIntensity: 260,
         rim: 0x8a9a8b, rimIntensity: 1.8,
         kick: 0xa87e47, kickIntensity: 14,
@@ -346,7 +346,7 @@ const PALETTES = {
         fog: 0xe8d9bd, fogDensity: 0.016,
         floorBase: 0x9c8e72, floorLine: 0x54818e, floorPool: 0xffcf96,
         skin: 0xcfc5b0, dark: 0x17394a, accent: 0xd93b18, accentGlow: 0xff5a2a,
-        glass: 0x0d3540, glow: 0xffb27a, dust: 0xffffff,
+        glass: 0x0d3540, dust: 0xffffff,
         key: 0xfff2da, keyIntensity: 430,
         rim: 0x1f8fa8, rimIntensity: 2.8,
         kick: 0xff5a3c, kickIntensity: 12,
@@ -506,7 +506,6 @@ export function initScene(options = {}) {
 
     const model = buildModel(PALETTES.dark);
     const group = model.group;
-    const glow = model.glow;
     scene.add(group);
 
     const floor = buildFloor(PALETTES.dark);
@@ -651,7 +650,6 @@ export function initScene(options = {}) {
         m.accent.color.setHex(P.accent);
         m.accent.emissive.setHex(P.accentGlow);
         m.glass.color.setHex(P.glass);
-        glow.color.setHex(P.glow);
         plate.material.color.setHex(P.plate);
 
         key.color.setHex(P.key);
@@ -796,7 +794,7 @@ export function initScene(options = {}) {
         measure();
         dirty = true;
     }
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", rafThrottle(resize));
 
     window.addEventListener("load", () => {
         anchor();
@@ -920,7 +918,6 @@ export function initScene(options = {}) {
         group.position.y = 2.35 + bob * 0.6;
         model.prop.rotation.z = t * 24 * drift;
 
-        glow.opacity = 0.75 + Math.sin(t * 2.1) * 0.12 * drift;
         key.intensity = baseKey * (1 + Math.sin(t * 0.7) * 0.05 * drift);
 
         if (!reduced && (!lowPower || (frameNo & 1) === 0)) {

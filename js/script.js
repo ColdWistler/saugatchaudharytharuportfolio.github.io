@@ -1,4 +1,4 @@
-import { addLoop, lazyInit, reducedMotion } from './perf.js';
+import { addLoop, debounce, lazyInit, reducedMotion } from './perf.js';
 
 document.addEventListener('DOMContentLoaded', function () {
   // Each demo registers one shared-ticker loop, even if its init is
@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', function () {
   // --- Theme Toggle ---
   const themeToggle = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
-  const savedTheme = localStorage.getItem('theme') || 'dark';
+  let savedTheme = 'dark';
+  try { savedTheme = localStorage.getItem('theme') || 'dark'; } catch (e) { /* storage blocked */ }
   document.documentElement.setAttribute('data-theme', savedTheme);
   updateThemeIcon(savedTheme);
 
@@ -21,7 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const current = document.documentElement.getAttribute('data-theme');
     const next = current === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) { /* storage blocked */ }
     updateThemeIcon(next);
     document.dispatchEvent(new CustomEvent('theme:change', { detail: next }));
     // Redraw canvases with new theme colors
@@ -38,15 +39,26 @@ document.addEventListener('DOMContentLoaded', function () {
   const hamburger = document.querySelector('.hamburger');
   const navMenu = document.querySelector('.nav-menu');
 
-  hamburger.addEventListener('click', function () {
-    navMenu.classList.toggle('active');
-    hamburger.classList.toggle('active');
+  function toggleMenu() {
+    const open = navMenu.classList.toggle('active');
+    hamburger.classList.toggle('active', open);
+    hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    hamburger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  }
+
+  hamburger.addEventListener('click', toggleMenu);
+  hamburger.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      toggleMenu();
+    }
   });
 
   document.querySelectorAll('.nav-link').forEach(function (link) {
     link.addEventListener('click', function () {
       navMenu.classList.remove('active');
       hamburger.classList.remove('active');
+      hamburger.setAttribute('aria-expanded', 'false');
     });
   });
 
@@ -253,6 +265,7 @@ document.addEventListener('DOMContentLoaded', function () {
       muted: s.getPropertyValue('--ink-muted').trim(),
       accent: s.getPropertyValue('--accent').trim(),
       accentInk: s.getPropertyValue('--accent-ink').trim(),
+      accent2: s.getPropertyValue('--accent-2').trim(),
       rule: s.getPropertyValue('--rule').trim()
     };
   }
@@ -345,7 +358,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function mlDrawKMeans() {
     var colors = getMlColors(), ctx = ml.ctx;
-    var pal = [colors.accent, colors.ink, colors.accentInk];
+    /* 4 entries: the k selector allows k = 2, 3 or 4. */
+    var pal = [colors.accent, colors.ink, colors.accentInk, colors.accent2];
     ctx.clearRect(0, 0, ml.canvas.width, ml.canvas.height);
     for (var i = 0; i < ml.points.length; i++) {
       var a = ml.assignments[i], p = mlToPx(ml.points[i].x, ml.points[i].y);
@@ -1586,7 +1600,9 @@ document.addEventListener('DOMContentLoaded', function () {
     graphStep();
   }
 
-  window.addEventListener('resize', function () {
+  /* Resizing re-inits six canvases; collapse a drag-resize burst
+     into one trailing call (perf.js debounce). */
+  window.addEventListener('resize', debounce(function () {
     if (ml.canvas) {
       ml.canvas.width = ml.canvas.parentElement.clientWidth - 48;
       ml.canvas.height = 250;
@@ -1617,5 +1633,5 @@ document.addEventListener('DOMContentLoaded', function () {
       atm.canvas.height = 250;
       initAtmosphere();
     }
-  });
+  }));
 });

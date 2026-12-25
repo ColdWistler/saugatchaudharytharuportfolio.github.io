@@ -21,6 +21,7 @@
    ============================================================ */
 
 import * as k from "./iso-kit.js";
+import { rafThrottle } from "./perf.js";
 
 const DEG = Math.PI / 180;
 
@@ -122,8 +123,6 @@ function svgSolid(shape, { tone = "hi", lit = false, capTone = "top" } = {}) {
     parts.push(`<path class="iso-line iso-edge" data-tone="${tone}" d="${shape.hull}"/>`);
     if (capTone !== "none")
         parts.push(`<path class="iso-line" data-tone="faint" d="${shape.capOutline}"/>`);
-    if (lit)
-        parts.push("");
     return `<g class="iso-solid"${lit ? ' data-lit=""' : ""}>${parts.join("")}</g>`;
 }
 
@@ -436,6 +435,7 @@ function renderRig() {
         return;
     const alpha = rigState.alpha;
     const trimmed = rigState.trim;
+    stage.setAttribute("aria-valuenow", alpha.toFixed(1));
     stage.innerHTML = buildRig(alpha, trimmed).svg;
     const readout = readoutOf("rig");
     if (readout) {
@@ -455,12 +455,16 @@ function mountRig() {
     const plate = stage.closest(".iso-plate");
     let dragging = false;
 
+    /* Drag fires pointermove faster than frames; one rebuild per
+       animation frame keeps the plate smooth on slow devices. */
+    const queueRender = rafThrottle(renderRig);
+
     const setFromEvent = (event) => {
         const rect = stage.getBoundingClientRect();
         const t = (event.clientX - rect.left) / rect.width;
         rigState.alpha = Math.max(-4, Math.min(20, (t - 0.24) / 0.52 * 24 - 4));
         rigState.trim = Math.max(0, Math.min(1, rigState.alpha / 18));
-        renderRig();
+        queueRender();
     };
 
     stage.addEventListener("pointerdown", (event) => {
@@ -498,7 +502,7 @@ function mountRig() {
         }
         event.preventDefault();
         rigState.trim = Math.max(0, Math.min(1, rigState.alpha / 18));
-        renderRig();
+        queueRender();
     });
 
     renderRig();
@@ -545,9 +549,17 @@ function mountConsole() {
             return;
         consoleState.timer = setInterval(stepConsole, 900);
     });
-    stage.addEventListener("pointerleave", () => {
+    const stopTimer = () => {
         clearInterval(consoleState.timer);
         consoleState.timer = null;
+    };
+    stage.addEventListener("pointerleave", stopTimer);
+    stage.addEventListener("pointercancel", stopTimer);
+    /* Touch pointers often never fire pointerleave; stop on release
+       instead so the console can't re-render forever after a tap. */
+    stage.addEventListener("pointerup", (event) => {
+        if (event.pointerType !== "mouse")
+            stopTimer();
     });
     stage.addEventListener("click", stepConsole);
     stage.addEventListener("keydown", (event) => {
@@ -564,5 +576,3 @@ export function initFigures() {
     mountRig();
     mountConsole();
 }
-
-export const FIGURES = { AERO };

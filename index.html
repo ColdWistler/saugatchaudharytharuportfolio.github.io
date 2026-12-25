@@ -102,7 +102,7 @@
                 <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
                     <svg class="icon" id="themeIcon" aria-hidden="true"><use href="#i-sun"></use></svg>
                 </button>
-                <div class="hamburger" role="button" tabindex="0" aria-label="Open menu">
+                <div class="hamburger" role="button" tabindex="0" aria-label="Open menu" aria-expanded="false">
                     <span></span>
                     <span></span>
                     <span></span>
@@ -457,7 +457,7 @@
                             <h3>Reinforcement Learning Agents</h3>
                         </div>
                         <div class="instrument__readouts">
-                            <span class="stat-line">Deployed: <span id="rlDeployed" class="accent-stat">D3QN</span></span>
+                            <span class="stat-line">Deployed: <span class="accent-stat">D3QN</span></span>
                             <span class="stat-line">Best reward: <span id="rlBestReward">0</span></span>
                             <span class="stat-line">Episode: <span id="rlEpisode">0</span></span>
                         </div>
@@ -971,7 +971,13 @@
             var boot = document.getElementById("bootModule");
             if (boot)
                 boot.addEventListener("error", offline);
-            window.addEventListener("load", function () { setTimeout(offline, 4200); });
+            /* Only the file:// case needs the timer: there, modules are
+               blocked silently and no error event fires. On http(s) the
+               boot module's error listener covers real failures. */
+            window.addEventListener("load", function () {
+                if (location.protocol === "file:")
+                    setTimeout(offline, 4200);
+            });
         })();
     </script>
     <script>
